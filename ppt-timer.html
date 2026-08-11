@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>雙階段自動切換倒數計時器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background-color: #0d0d11;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft JhengHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* Header Title */
+    .app-header {
+      padding: 15px 0 5px 0;
+      text-align: center;
+      opacity: 0.8;
+    }
+
+    .app-header h1 {
+      font-size: 20px;
+      font-weight: 400;
+      letter-spacing: 2px;
+      color: #a0a0b0;
+    }
+
+    /* Main Container */
+    .timer-container {
+      display: flex;
+      flex-direction: row;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      max-width: 1200px;
+      flex-grow: 1;
+      gap: 40px;
+      padding: 20px;
+    }
+
+    /* Timer Card */
+    .timer-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #141419;
+      border: 1px solid #22222d;
+      border-radius: 20px;
+      padding: 30px 20px;
+      position: relative;
+      transition: all 0.3s ease;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .timer-card.active {
+      border-color: #4f46e5;
+      box-shadow: 0 0 25px rgba(79, 70, 229, 0.35);
+      background: #181824;
+    }
+
+    .timer-card.completed {
+      opacity: 0.6;
+    }
+
+    /* Clock Title */
+    .clock-title {
+      font-size: 36px;
+      font-weight: 600;
+      letter-spacing: 3px;
+      margin-bottom: 20px;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(255, 255, 255, 0.1);
+    }
+
+    .timer-card.active .clock-title {
+      color: #818cf8;
+    }
+
+    /* Clock SVG Styling */
+    .clock-wrapper {
+      position: relative;
+      width: 320px;
+      height: 320px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .clock-svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Status Badge */
+    .status-badge {
+      position: absolute;
+      top: -12px;
+      right: 20px;
+      background-color: #27273a;
+      color: #8888a0;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      letter-spacing: 1px;
+      border: 1px solid #33334d;
+    }
+
+    .timer-card.active .status-badge {
+      background-color: #4f46e5;
+      color: #ffffff;
+      border-color: #6366f1;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 0.8; }
+      50% { opacity: 1; }
+      100% { opacity: 0.8; }
+    }
+
+    /* Controls Section */
+    .control-panel {
+      width: 100%;
+      background-color: #121217;
+      border-top: 1px solid #22222e;
+      padding: 20px 30px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .setting-group {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .input-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #1c1c24;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid #2e2e3d;
+    }
+
+    .input-box label {
+      font-size: 14px;
+      color: #a0a0b0;
+    }
+
+    .input-box input {
+      width: 50px;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 16px;
+      font-weight: bold;
+      text-align: center;
+      outline: none;
+    }
+
+    /* Action Buttons */
+    .btn-group {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn {
+      background: #272738;
+      color: #ffffff;
+      border: 1px solid #3a3a52;
+      padding: 10px 22px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      background: #323247;
+      border-color: #4f4f70;
+    }
+
+    .btn-primary {
+      background: #4f46e5;
+      border-color: #6366f1;
+    }
+
+    .btn-primary:hover {
+      background: #4338ca;
+    }
+
+    .btn-danger {
+      background: #991b1b;
+      border-color: #dc2626;
+    }
+
+    .btn-danger:hover {
+      background: #7f1d1d;
+    }
+
+    /* Option Toggles */
+    .options-group {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: #a0a0b0;
+      cursor: pointer;
+    }
+
+    .toggle-label input {
+      cursor: pointer;
+      accent-color: #6366f1;
+      width: 16px;
+      height: 16px;
+    }
+
+    /* PPT Instructions Panel */
+    .ppt-help-btn {
+      position: fixed;
+      top: 15px;
+      right: 15px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #ccc;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+      backdrop-filter: blur(5px);
+    }
+
+    .ppt-help-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(8px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-content {
+      background: #181822;
+      border: 1px solid #2d2d3f;
+      border-radius: 16px;
+      width: 90%;
+      max-width: 600px;
+      padding: 30px;
+      color: #dddde5;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    }
+
+    .modal-content h2 {
+      color: #fff;
+      margin-bottom: 15px;
+      font-size: 22px;
+    }
+
+    .modal-content ol {
+      padding-left: 20px;
+      line-height: 1.8;
+      margin-bottom: 20px;
+      font-size: 15px;
+    }
+
+    .modal-content li strong {
+      color: #818cf8;
+    }
+
+    .modal-close {
+      float: right;
+      background: none;
+      border: none;
+      color: #aaa;
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    .modal-close:hover {
+      color: #fff;
+    }
+
+    @media (max-width: 768px) {
+      .timer-container {
+        flex-direction: column;
+        gap: 20px;
+      }
+      .clock-wrapper {
+        width: 260px;
+        height: 260px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <button class="ppt-help-btn" onclick="toggleModal(true)">❓ 如何在 PPT 中使用？</button>
+
+  <div class="app-header">
+    <h1>雙階段自動切換倒數計時器</h1>
+  </div>
+
+  <!-- Timer Display Area -->
+  <div class="timer-container">
+    
+    <!-- Left Timer: Action -->
+    <div class="timer-card" id="card-left">
+      <div class="status-badge" id="badge-left">等待中</div>
+      <div class="clock-title" id="title-left-text">~動起來~</div>
+      <div class="clock-wrapper">
+        <svg class="clock-svg" viewBox="0 0 300 300">
+          <circle cx="150" cy="150" r="135" fill="none" stroke="#22222f" stroke-width="2"/>
+          <g id="ticks-left"></g>
+          <!-- Clock Hand -->
+          <line id="hand-left" x1="150" y1="150" x2="150" y2="35" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="150" cy="150" r="6" fill="#ffffff"/>
+          <!-- Digital Timer Box -->
+          <g>
+            <rect x="75" y="175" width="150" height="46" rx="10" fill="#242430" stroke="#3d3d52" stroke-width="1.5"/>
+            <text id="digital-left" x="150" y="206" fill="#ffffff" font-family="Courier New, monospace" font-size="28" font-weight="bold" text-anchor="middle">00:00</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Right Timer: Rest -->
+    <div class="timer-card" id="card-right">
+      <div class="status-badge" id="badge-right">等待中</div>
+      <div class="clock-title" id="title-right-text">休息</div>
+      <div class="clock-wrapper">
+        <svg class="clock-svg" viewBox="0 0 300 300">
+          <circle cx="150" cy="150" r="135" fill="none" stroke="#22222f" stroke-width="2"/>
+          <g id="ticks-right"></g>
+          <!-- Clock Hand -->
+          <line id="hand-right" x1="150" y1="150" x2="150" y2="35" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="150" cy="150" r="6" fill="#ffffff"/>
+          <!-- Digital Timer Box -->
+          <g>
+            <rect x="75" y="175" width="150" height="46" rx="10" fill="#242430" stroke="#3d3d52" stroke-width="1.5"/>
+            <text id="digital-right" x="150" y="206" fill="#ffffff" font-family="Courier New, monospace" font-size="28" font-weight="bold" text-anchor="middle">00:00</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Control Panel -->
+  <div class="control-panel">
+    
+    <!-- Time Inputs -->
+    <div class="setting-group">
+      <div class="input-box">
+        <label>左邊時間 (分:秒)</label>
+        <input type="number" id="left-min" value="0" min="0" max="99" onchange="updateCustomTimes()">
+        <span>:</span>
+        <input type="number" id="left-sec" value="15" min="0" max="59" onchange="updateCustomTimes()">
+      </div>
+
+      <div class="input-box">
+        <label>右邊時間 (分:秒)</label>
+        <input type="number" id="right-min" value="0" min="0" max="99" onchange="updateCustomTimes()">
+        <span>:</span>
+        <input type="number" id="right-sec" value="10" min="0" max="59" onchange="updateCustomTimes()">
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="btn-group">
+      <button class="btn btn-primary" id="btn-start" onclick="startTimer()">▶ 開始倒數</button>
+      <button class="btn" id="btn-pause" onclick="pauseTimer()" disabled>⏸ 暫停</button>
+      <button class="btn" onclick="resetTimer()">🔄 重置</button>
+      <button class="btn" onclick="toggleFullscreen()">⛶ 全螢幕</button>
+    </div>
+
+    <!-- Toggles -->
+    <div class="options-group">
+      <label class="toggle-label">
+        <input type="checkbox" id="chk-sound" checked>
+        聲音提示
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="chk-loop">
+        循環模式 (右邊結束自動切回左邊)
+      </label>
+    </div>
+
+  </div>
+
+  <!-- PPT Guide Modal -->
+  <div class="modal-overlay" id="ppt-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="toggleModal(false)">&times;</button>
+      <h2>💡 如何在 PPT 簡報中使用本計時器？</h2>
+      <ol>
+        <li><strong>最推薦（直接全螢幕）：</strong>在 PPT 播放講課時，按下 <code>Alt + Tab</code> 切換到瀏覽器開啟本頁面，點擊「⛶ 全螢幕」展示倒數；倒數結束後再切回 PPT。</li>
+        <li><strong>內嵌至 PPT（使用 Web Viewer 增益集）：</strong>
+          <br>在 PPT 點選「插入」➔「取得增益集」➔ 搜尋安裝「Web Viewer」➔ 將本網頁發布後的網址貼入，即可直接在投影片內播放！
+        </li>
+        <li><strong>錄製為影片插入：</strong>如果倒數時間固定，可以開啟 PowerPoint 內建的「螢幕錄製」功能，將計時器倒數過程錄成 MP4 影片，直接插入投影片並設定自動播放。</li>
+      </ol>
+      <p style="text-align: right; color: #818cf8; font-size: 14px;">點擊右上角 ✖ 關閉提示</p>
+    </div>
+  </div>
+
+  <script>
+    // Audio Synthesizer for beep sounds
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    
+    function playBeep(freq = 800, duration = 0.15, type = 'sine') {
+      if (!document.getElementById('chk-sound').checked) return;
+      try {
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        console.log(e);
+      }
+    }
+
+    function playSwitchSound() {
+      playBeep(600, 0.1);
+      setTimeout(() => playBeep(900, 0.25), 120);
+    }
+
+    // Generate Clock Ticks
+    function createTicks(containerId) {
+      const g = document.getElementById(containerId);
+      g.innerHTML = '';
+      for (let i = 0; i < 60; i++) {
+        const angle = i * 6;
+        const rad = (angle - 90) * (Math.PI / 180);
+        const isMajor = i % 5 === 0;
+        
+        const rOuter = 125;
+        const rInner = isMajor ? 110 : 118;
+        
+        const x1 = 150 + rOuter * Math.cos(rad);
+        const y1 = 150 + rOuter * Math.sin(rad);
+        const x2 = 150 + rInner * Math.cos(rad);
+        const y2 = 150 + rInner * Math.sin(rad);
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', x1);
+        line.setAttribute('y1', y1);
+        line.setAttribute('x2', x2);
+        line.setAttribute('y2', y2);
+        line.setAttribute('stroke', isMajor ? '#ffffff' : '#666677');
+        line.setAttribute('stroke-width', isMajor ? '2.5' : '1');
+        line.setAttribute('stroke-linecap', 'round');
+        g.appendChild(line);
+      }
+    }
+
+    createTicks('ticks-left');
+    createTicks('ticks-right');
+
+    // Timer Logic State
+    let leftTotalSec = 15;
+    let rightTotalSec = 10;
+    
+    let currentStage = 'left'; // 'left', 'right', 'ended'
+    let leftRemaining = 15;
+    let rightRemaining = 10;
+    
+    let isRunning = false;
+    let timerInterval = null;
+
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+      const s = (seconds % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateCustomTimes() {
+      if (isRunning) return;
+      const lMin = parseInt(document.getElementById('left-min').value) || 0;
+      const lSec = parseInt(document.getElementById('left-sec').value) || 0;
+      const rMin = parseInt(document.getElementById('right-min').value) || 0;
+      const rSec = parseInt(document.getElementById('right-sec').value) || 0;
+
+      leftTotalSec = Math.max(1, lMin * 60 + lSec);
+      rightTotalSec = Math.max(1, rMin * 60 + rSec);
+
+      leftRemaining = leftTotalSec;
+      rightRemaining = rightTotalSec;
+
+      renderUI();
+    }
+
+    function renderUI() {
+      // Digital readout
+      document.getElementById('digital-left').textContent = formatTime(leftRemaining);
+      document.getElementById('digital-right').textContent = formatTime(rightRemaining);
+
+      // Hand angles
+      const leftRatio = leftRemaining / leftTotalSec;
+      const rightRatio = rightRemaining / rightTotalSec;
+
+      const leftAngle = (1 - leftRatio) * 360;
+      const rightAngle = (1 - rightRatio) * 360;
+
+      setHandAngle('hand-left', leftAngle);
+      setHandAngle('hand-right', rightAngle);
+
+      // Active state highlight
+      const cardLeft = document.getElementById('card-left');
+      const cardRight = document.getElementById('card-right');
+      const badgeLeft = document.getElementById('badge-left');
+      const badgeRight = document.getElementById('badge-right');
+
+      cardLeft.classList.remove('active', 'completed');
+      cardRight.classList.remove('active', 'completed');
+
+      if (currentStage === 'left') {
+        cardLeft.classList.add('active');
+        badgeLeft.textContent = isRunning ? '倒數中' : '準備中';
+        badgeRight.textContent = '等待中';
+      } else if (currentStage === 'right') {
+        cardLeft.classList.add('completed');
+        cardRight.classList.add('active');
+        badgeLeft.textContent = '已結束';
+        badgeRight.textContent = isRunning ? '倒數中' : '準備中';
+      } else if (currentStage === 'ended') {
+        cardLeft.classList.add('completed');
+        cardRight.classList.add('completed');
+        badgeLeft.textContent = '已結束';
+        badgeRight.textContent = '已結束';
+      }
+    }
+
+    function setHandAngle(handId, angle) {
+      const hand = document.getElementById(handId);
+      hand.setAttribute('transform', `rotate(${angle} 150 150)`);
+    }
+
+    function startTimer() {
+      if (isRunning) return;
+      isRunning = true;
+      document.getElementById('btn-start').disabled = true;
+      document.getElementById('btn-pause').disabled = false;
+      disableInputs(true);
+
+      if (currentStage === 'ended') {
+        resetTimer();
+        isRunning = true;
+        document.getElementById('btn-start').disabled = true;
+        document.getElementById('btn-pause').disabled = false;
+        disableInputs(true);
+      }
+
+      playBeep(700, 0.1);
+
+      timerInterval = setInterval(() => {
+        tick();
+      }, 1000);
+
+      renderUI();
+    }
+
+    function pauseTimer() {
+      if (!isRunning) return;
+      isRunning = false;
+      clearInterval(timerInterval);
+      document.getElementById('btn-start').disabled = false;
+      document.getElementById('btn-pause').disabled = true;
+      renderUI();
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      currentStage = 'left';
+      disableInputs(false);
+      updateCustomTimes();
+    }
+
+    function tick() {
+      if (currentStage === 'left') {
+        if (leftRemaining > 0) {
+          leftRemaining--;
+          if (leftRemaining <= 3 && leftRemaining > 0) playBeep(500, 0.08);
+        }
+        
+        if (leftRemaining === 0) {
+          // Left finished -> Switch to Right automatically!
+          playSwitchSound();
+          currentStage = 'right';
+        }
+      } else if (currentStage === 'right') {
+        if (rightRemaining > 0) {
+          rightRemaining--;
+          if (rightRemaining <= 3 && rightRemaining > 0) playBeep(500, 0.08);
+        }
+
+        if (rightRemaining === 0) {
+          // Right finished
+          playSwitchSound();
+          const isLoop = document.getElementById('chk-loop').checked;
+          if (isLoop) {
+            currentStage = 'left';
+            leftRemaining = leftTotalSec;
+            rightRemaining = rightTotalSec;
+          } else {
+            currentStage = 'ended';
+            pauseTimer();
+          }
+        }
+      }
+      renderUI();
+    }
+
+    function disableInputs(disabled) {
+      document.getElementById('left-min').disabled = disabled;
+      document.getElementById('left-sec').disabled = disabled;
+      document.getElementById('right-min').disabled = disabled;
+      document.getElementById('right-sec').disabled = disabled;
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          alert(`無法進入全螢幕: ${err.message}`);
+        });
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        }
+      }
+    }
+
+    function toggleModal(show) {
+      const modal = document.getElementById('ppt-modal');
+      if (show) modal.classList.add('open');
+      else modal.classList.remove('open');
+    }
+
+    // Initialize
+    updateCustomTimes();
+  </script>
+</body>
+</html>
